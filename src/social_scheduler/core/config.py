@@ -17,6 +17,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 DB_FILENAME = "poster.sqlite"
+JOBSTORE_FILENAME = "jobstore.sqlite"
 
 # Minimal defaults; mirrors the relevant slice of config/settings.example.yaml.
 _DEFAULTS: dict[str, Any] = {
@@ -64,3 +65,8 @@ def get_data_dir(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path
 def get_db_path(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path:
     """Absolute path to the post-queue SQLite database."""
     return get_data_dir(settings, root=root) / DB_FILENAME
+
+
+def get_jobstore_path(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path:
+    """Absolute path to APScheduler's persistent SQLite jobstore (separate from the post queue)."""
+    return get_data_dir(settings, root=root) / JOBSTORE_FILENAME

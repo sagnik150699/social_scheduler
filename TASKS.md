@@ -11,18 +11,28 @@ task** → make its *Done when…* pass → check it off → update *Current sta
 
 ## Current status
 
-- **Last completed:** `T1 — Core models + SQLite post queue`
-- **Next task:** `T2 — Scheduler + catch-up sweep`
-- **Resume notes:** `core/models.py` (Post + PostStatus enum, `UTCDateTime` tz-aware column,
-  `utcnow()` helper, declarative `Base`), `core/queue.py` (`PostQueue`: add/get/list/list_due/
-  get_next_due + atomic `transition_status` and convenience `claim`/`mark_posted`/`mark_failed`/
-  `reset_to_pending`), and `core/config.py` (`load_settings`/`get_db_path`, DB at
-  `data/poster.sqlite`) are done. 13 passing tests in `tests/test_queue.py` (temp SQLite, no
-  network/browser). The atomic `PENDING→POSTING` conditional UPDATE in `claim()` is the idempotency
-  guard T2 must use. **Env note:** only T1's libs are installed (SQLAlchemy, PyYAML, pytest,
-  pytest-mock) — `pip install -e .[dev]` (PySide6/Playwright/Google) not yet run; on Python 3.14.
-  For T2 add APScheduler. Build the engine on top of `PostQueue.claim()`; before coding a connector
-  later, read [docs/RESEARCH.md](docs/RESEARCH.md).
+- **Last completed:** `T2 — Scheduler + catch-up sweep`
+- **Next task:** `T3 — Connector interface + registry`
+- **Resume notes:** `core/engine.py` — `PostEngine.publish_post(post_id)` (idempotent: opens with
+  the atomic `PENDING→POSTING` `claim()`, then publishes, then `mark_posted`/`mark_failed`; catches
+  connector exceptions), `run_catchup(now=None)` (publishes all overdue PENDING oldest-first),
+  `PublishResult`+`Connector` **Protocol** placeholder + `LoggingConnector` no-op, `Outcome`/
+  `PublishOutcome`, and module-level `run_post_job(post_id)` (builds engine `from_config` — the
+  picklable callable APScheduler stores). `core/scheduler.py` — `PostScheduler` wraps
+  `BackgroundScheduler` + a **persistent** `SQLAlchemyJobStore` (`data/jobstore.sqlite`);
+  `misfire_grace_time=None` = "always run overdue" (0/None both map to it), `coalesce=True`;
+  `schedule_post`/`schedule_pending`/`unschedule_post`/`from_config`; deterministic job id
+  `post:{id}`. `core/config.py` gained `get_jobstore_path`/`JOBSTORE_FILENAME`. **31 passing tests**
+  (13 queue + 8 `tests/test_engine.py` + 10 `tests/test_scheduler.py`), no network/browser;
+  scheduler tests run `start(paused=True)` with future run-dates so no job actually fires.
+  **Env note:** APScheduler 3.11 (+tzdata/tzlocal) now installed; still on Python 3.14;
+  PySide6/Playwright/Google libs still NOT installed (`pip install -e .[dev]` not run); `ruff` not
+  installed. **For T3:** create `connectors/base.py` with the real `Connector` protocol
+  (`validate(post)` + `publish(post) -> Result`) and `connectors/registry.py` (API connector if
+  creds present, else browser, else clear error). The engine currently carries a *temporary*
+  `PublishResult`/`Connector`/`LoggingConnector` in `engine.py` — T3 should formalize these in
+  `connectors/base.py`; the engine only needs `publish(post) -> result-with-.ok/.external_post_id/
+  .error`. Read [docs/RESEARCH.md](docs/RESEARCH.md) before writing any real connector.
 
 ---
 
@@ -46,7 +56,7 @@ Each task is small and independently completable. Do them in order; later tasks 
   - **Done when:** pytest covers add → list-due → atomic status transition, using a temp SQLite DB
     (no network/browser).
 
-- [ ] **T2 — Scheduler + catch-up sweep**
+- [x] **T2 — Scheduler + catch-up sweep**
   - `core/scheduler.py`: APScheduler with a persistent SQLite jobstore + misfire handling.
   - `core/engine.py`: `run_catchup()` (publish all `PENDING && scheduled_time <= now`, oldest
     first) and `publish_due(post)`; use a **no-op/logging connector** for now. Idempotency guard so

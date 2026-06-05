@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "social-scheduler"
+version = "0.0.1"
+description = "Desktop app that auto-posts pre-made content to YouTube, Instagram, and LinkedIn on a schedule, with catch-up on boot."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "TBD" }
+
+# Core runtime dependencies. Pinned loosely; tighten as the project matures.
+dependencies = [
+    "APScheduler>=3.10",
+    "SQLAlchemy>=2.0",
+    "PyYAML>=6.0",
+    "platformdirs>=4.0",
+    "requests>=2.31",
+    "playwright>=1.44",
+    "google-api-python-client>=2.130",
+    "google-auth-oauthlib>=1.2",
+    "google-auth>=2.30",
+    "PySide6>=6.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-mock>=3.12",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+# Console entry point — implemented at task T7/T8.
+social-scheduler = "social_scheduler.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

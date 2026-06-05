@@ -1,0 +1,72 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# SECRETS & CREDENTIALS — never commit these. This repo is meant to be PUBLIC.
+# ─────────────────────────────────────────────────────────────────────────────
+credentials/*
+!credentials/.gitkeep
+client_secret*.json
+*client_secret*.json
+*token*.json
+*.token
+.env
+.env.*
+!.env.example
+# Real config (keep settings.example.yaml committed, ignore the real one):
+config/settings.yaml
+secrets/
+*.pem
+*.key
+
+# ─────────────────────────────────────────────────────────────────────────────
+# USER CONTENT & RUNTIME DATA — your media, database, logs.
+# ─────────────────────────────────────────────────────────────────────────────
+media/*
+!media/.gitkeep
+data/*
+!data/.gitkeep
+*.sqlite
+*.sqlite3
+*.db
+logs/
+*.log
+
+# Failure bundles produced by the self-healing recovery hook (may contain
+# screenshots / page HTML of logged-in sessions).
+recovery_bundles/
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PYTHON
+# ─────────────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PLAYWRIGHT / BROWSER AUTOMATION
+# ─────────────────────────────────────────────────────────────────────────────
+.playwright/
+playwright-report/
+chrome-user-data/
+chrome-profile/
+
+# ─────────────────────────────────────────────────────────────────────────────
+# EDITORS / OS
+# ─────────────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

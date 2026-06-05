@@ -1,0 +1,2 @@
+# Keeps this directory in git. Contents are gitignored.
+# Runtime data lives here: the SQLite database, APScheduler jobstore, and logs.

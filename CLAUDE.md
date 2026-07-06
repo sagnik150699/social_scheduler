@@ -1,113 +1,108 @@
 # CLAUDE.md — SocialScheduler
 
-Guidance for any AI coding tool (Claude Code, Codex) working in this repo. **Read this fully
-before doing anything.** Then read [TASKS.md](TASKS.md).
+Guidance for any AI agent (Claude Code, Codex) working in this repo. **Read this fully before
+doing anything.** Then read [TASKS.md](TASKS.md).
 
 ---
 
 ## 1. What this project is
 
-A **Windows desktop app** that auto-posts the user's **pre-made** content (a video or image +
-title + caption + thumbnail) to **YouTube, Instagram, and LinkedIn** at a scheduled time.
+An **agent-operated posting workflow** — not an app that runs on its own. The user hands the agent
+finished content: a video (or image), the exact title, the exact caption/description, optionally a
+thumbnail, plus a date/time and target platforms. The agent then, inside the **user's own
+signed-in Google Chrome**:
 
-The defining requirement: **if a post's scheduled time passed while the laptop was off, it must be
-posted as soon as the laptop turns back on** (a "catch-up sweep" on startup).
+1. Attaches to Chrome over the DevTools protocol (§3).
+2. Uploads the media on each platform and enters the user's text **verbatim**.
+3. Uses each platform's **native scheduler** — YouTube Studio's *Schedule* visibility, Meta
+   Business Suite's scheduled posts (Facebook Page + Instagram Reel/post together), LinkedIn's
+   *Schedule post* — so the post lives **on the platform** as a scheduled post.
+4. Verifies the post shows as *Scheduled*, records it in the ledger (§5), and reports back.
 
-**This is deterministic automation, NOT generative AI.** The app never writes captions, generates
-images, or invents content. The user supplies everything; the app only schedules and publishes it.
-(The one exception is the *self-healing* hook in §6, which uses an AI agent to repair broken code —
-never to create post content.)
+Because scheduling is platform-native, **nothing runs locally after the session ends**. The laptop
+can be off at publish time; the platform publishes it. There is deliberately **no local scheduler,
+no daemon/tray, no GUI, no official-API connectors, and no OAuth credentials.**
 
-## 2. The golden rule: ONE TASK AT A TIME
+> History: this repo began as a desktop app (APScheduler + catch-up sweep + PySide6 + API
+> connectors). That design was removed in July 2026 in favor of this agent-operated approach; the
+> old code lives in git history (`e45bdeb` and earlier) if ever needed.
 
-Token budgets run out mid-session. To survive that, work is broken into small, resumable tasks in
-[TASKS.md](TASKS.md). **Every session MUST:**
+**No content generation — ever.** Never write, "improve", translate, or pad titles, captions,
+hashtags, or thumbnails. If something is missing or a platform rejects it (e.g. title too long),
+stop and ask the user. The agent automates clicks, not creativity.
 
-1. Open [TASKS.md](TASKS.md) and read the **Current status** block at the top.
-2. Do **only the next single unchecked task** — do not batch ahead, do not start the task after it.
-3. Make the task pass its **"Done when…"** check (write/run its tests where it has them).
-4. **Update TASKS.md**: check the task off `[x]`, and rewrite the *Current status* block to point at
-   the next task with any notes a fresh session would need to resume.
-5. Stop. Report what you did in one short paragraph.
+## 2. Two modes of work
 
-If you are running low on budget **mid-task**, do not leave silently: write a `RESUMING:` note in
-the *Current status* block describing exactly what is half-done and what the next step is, then stop.
+- **Operate** (most sessions): the user asks to schedule one or more posts. Follow
+  [docs/PLAYBOOK.md](docs/PLAYBOOK.md), one platform at a time, obey §4, update the ledger,
+  report links/status in one short summary.
+- **Build** (occasionally): improve helpers, docs, or the playbook. Do **only the next unchecked
+  task** in [TASKS.md](TASKS.md), make its "Done when…" pass, check it off, update the *Current
+  status* block, stop. Token budgets run out mid-session — if you must stop mid-task, leave a
+  `RESUMING:` note in *Current status* first.
 
-## 3. How to post (connector strategy)
+## 3. Driving Chrome
 
-Posting lives in `src/social_scheduler/connectors/`. Each platform has up to two connectors behind a
-common interface (`connectors/base.py`):
+- **One-time setup** (README + PLAYBOOK): a **dedicated Chrome profile** launched with
+  `--remote-debugging-port=9222`. Chrome 136+ refuses remote debugging on the *default* profile,
+  so the user signs into YouTube, Meta (Facebook/Instagram), and LinkedIn **once** in this
+  dedicated profile; sessions persist across launches.
+- Start/attach via `scripts/start_chrome.ps1` and the `social_scheduler.chrome` helper (task T1).
+- The agent drives the **live page** with Playwright over CDP in small steps — navigate, act,
+  screenshot/read the page, verify — adapting to whatever the UI looks like today. The playbook
+  records the *flow* and constraints; the agent reads the *page*. Do not build a library of stored
+  selectors that rot.
+- Keep interactions human-paced (deliberate waits between actions), especially on Meta properties,
+  which aggressively detect automation. Never run these sites headless.
 
-- **API connector first** (e.g. `youtube_api.py`) — official platform API. Robust, ToS-compliant.
-- **Browser connector as fallback** (e.g. `youtube_browser.py`) — Playwright **attaches to the
-  user's already-logged-in Google Chrome** over the DevTools protocol (`connect_over_cdp`). The
-  user is already signed into YouTube/Instagram/LinkedIn in that Chrome, so **there is no login or
-  2FA to automate** — we reuse the live session.
+## 4. Operating rules (read before every operate session)
 
-`connectors/registry.py` decides which to use per platform: **use the API connector if its
-credentials are configured; otherwise fall back to the browser connector.** Never hardcode a choice
-in the engine.
+1. **Schedule, never publish immediately** — unless the user explicitly says "post it now".
+2. Before the final *Schedule* click on each platform, verify on-screen: the right
+   account/channel/Page, the right media file, the exact title/caption, and the correct date, time
+   **and timezone**. The user's times are **Asia/Kolkata** unless they say otherwise; platform
+   pickers may show account or Page timezone — reconcile before clicking.
+3. **One platform at a time.** Confirm the *Scheduled* state (and capture the URL if available)
+   before starting the next platform.
+4. **Duplicate guard:** before uploading, check `data/ledger.jsonl` for the same media + platform.
+   If a matching entry exists, ask the user instead of re-uploading.
+5. Screenshots and page dumps of logged-in sessions go under `data/` or the session scratchpad —
+   both uncommitted. This repo is **public**: no cookies, tokens, screenshots, or media in git.
+   Sanity-check `git status` before any commit.
+6. If a flow fails halfway (e.g. a draft was created but not scheduled), report exactly what state
+   the platform was left in so the user can finish or clean up by hand.
 
-## 4. How scheduling + catch-up works
+## 5. Ledger
 
-- A post is a row in the SQLite **post queue** (`core/queue.py`) with `scheduled_time` and `status`.
-- `core/scheduler.py` uses **APScheduler** with a **persistent SQLite jobstore** so jobs survive
-  restarts; misfires are handled, not dropped.
-- **Catch-up sweep** (`core/engine.py`, run on every startup): select all posts where
-  `status == PENDING AND scheduled_time <= now()` and publish them immediately, **oldest first**.
-- Status lifecycle: `PENDING → POSTING → POSTED | FAILED`. Failures retry with backoff. An
-  **idempotency guard** must prevent the same post from being published twice (check status
-  transition atomically before publishing).
+`data/ledger.jsonl` (gitignored) — one JSON object per line, appended after each **verified**
+schedule:
 
-## 5. Project layout
-
+```json
+{"scheduled_at": "2026-07-07T21:40:00+05:30", "platform": "youtube", "media": "media/clip.mp4",
+ "title": "…", "publish_at": "2026-07-10T18:00:00+05:30", "status": "scheduled", "url": "…"}
 ```
-src/social_scheduler/
-  main.py          # entry: init db → start scheduler → run catch-up sweep → launch GUI/tray
-  core/            # models.py, queue.py, scheduler.py, engine.py  (GUI-agnostic)
-  connectors/      # base.py, registry.py, <platform>_api.py, <platform>_browser.py
-  browser/         # chrome.py — attach to the user's logged-in Chrome via CDP
-  recovery/        # agent_fix.py — self-healing hook (see §6)
-  gui/             # app.py (PySide6 + system tray), compose.py, queue_view.py
-config/   credentials/(gitignored)   media/(gitignored)   data/(gitignored)   docs/
+
+This is the memory between sessions: it powers the duplicate guard (§4.4) and the user's
+"what's scheduled?" questions. No database — append/read with plain file tools.
+
+## 6. Layout & stack
+
+```text
+scripts/start_chrome.ps1        # launch the dedicated debug-port Chrome (T1)
+src/social_scheduler/           # tiny helpers only: config.py, chrome.py (T1)
+docs/PLAYBOOK.md                # per-platform scheduling flows + media constraints
+config/settings.example.yaml    # template → copy to config/settings.yaml (gitignored)
+data/                           # ledger.jsonl + run artifacts (gitignored)
+media/                          # the user's videos/thumbnails (gitignored)
+tests/                          # pytest for the helpers; never needs network/browser
 ```
 
-The **core engine is GUI-agnostic** — it must run headless (for the tray / startup catch-up) with
-no GUI imported. Keep posting logic out of `gui/`.
-
-## 6. Self-healing hook (`recovery/agent_fix.py`)
-
-When a post fails (most often a **browser selector breaking** after a platform UI change), the
-engine may call this hook, which:
-1. Builds a **failure bundle**: traceback, recent logs, the failing connector's file path, and (for
-   browser failures) a screenshot + page HTML.
-2. Shells out to the **`claude` or `codex` CLI** (configurable) inside this repo to diagnose & patch.
-3. Re-queues the post for retry.
-
-**Safety — default is `suggest` mode (opt-in to `auto-apply`):** by default it produces a diff /
-branch + a tray notification for the user to review; it must **not** auto-apply or auto-commit
-unless the user explicitly enables `recovery.mode: auto-apply` in `config/settings.yaml`. This hook
-fixes **code**, never post content.
-
-## 7. Conventions & guardrails
-
-- **Stack:** Python 3.11+. Libraries: APScheduler, SQLAlchemy, Playwright, google-api-python-client
-  + google-auth-oauthlib, requests, PySide6, PyYAML, platformdirs, pytest. Add deps to
+- **Stack:** Python 3.11+; Playwright, PyYAML; pytest + ruff for dev. Add deps to
   `pyproject.toml`, don't pip-install ad hoc.
-- **Secrets:** never commit them — this repo is **public**. All credentials/tokens live under
-  `credentials/` or `config/settings.yaml` (both gitignored). When adding a config knob, also add a
-  placeholder to `config/settings.example.yaml`. Before committing, sanity-check `git status` for
-  secrets, media, or `*.sqlite`.
-- **Paths:** Windows host. Prefer `pathlib.Path`; never hardcode `C:\Users\...` — resolve runtime
-  dirs via config or `platformdirs`.
-- **Tests:** core logic (queue, scheduler, catch-up, registry) gets pytest tests that run **without**
-  network or a browser (mock the connectors). Don't require real credentials to run the suite.
-- **No content generation.** If a task description ever implies generating captions/images/video,
-  stop and flag it — that contradicts the project's purpose.
+- **Paths:** Windows host. Use `pathlib.Path`; never hardcode `C:\Users\...` — resolve via config.
 
-## 8. Build order
+## 7. Build order
 
-YouTube end-to-end **first**, then LinkedIn, then Instagram — each new platform repeats the
-API-connector + browser-connector pattern. See [TASKS.md](TASKS.md) for the exact next step.
-Per-platform posting mechanics (API endpoints, file format rules, quotas) are documented in
-[docs/RESEARCH.md](docs/RESEARCH.md) — consult it before writing a connector.
+YouTube end-to-end first, then Meta Business Suite (Facebook + Instagram in one flow), then
+LinkedIn. See [TASKS.md](TASKS.md) for the next step and
+[docs/PLAYBOOK.md](docs/PLAYBOOK.md) before driving any platform.

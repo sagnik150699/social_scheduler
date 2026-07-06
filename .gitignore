@@ -1,8 +1,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# SECRETS & CREDENTIALS — never commit these. This repo is meant to be PUBLIC.
+# SECRETS, SESSIONS & CREDENTIALS — never commit these. This repo is PUBLIC.
 # ─────────────────────────────────────────────────────────────────────────────
-credentials/*
-!credentials/.gitkeep
+credentials/
 client_secret*.json
 *client_secret*.json
 *token*.json
@@ -16,22 +15,52 @@ secrets/
 *.pem
 *.key
 
+# Browser session material — cookies and storage states are login tokens:
+storage_state*.json
+*storage-state*.json
+auth.json
+*cookies*
+*.har
+
 # ─────────────────────────────────────────────────────────────────────────────
-# USER CONTENT & RUNTIME DATA — your media, database, logs.
+# CHROME PROFILE — contains live login cookies for every platform.
+# Keep the dedicated automation profile OUTSIDE the repo; these patterns are a
+# safety net in case one ends up inside it.
+# ─────────────────────────────────────────────────────────────────────────────
+chrome-user-data/
+chrome-profile/
+chrome-data/
+*ChromeProfile*/
+User Data/
+
+# ─────────────────────────────────────────────────────────────────────────────
+# USER CONTENT & RUNTIME DATA — media, ledger, logs, and screenshots of
+# logged-in pages. No media file has any business being committed here.
 # ─────────────────────────────────────────────────────────────────────────────
 media/*
 !media/.gitkeep
 data/*
 !data/.gitkeep
+ledger*.jsonl
+logs/
+*.log
 *.sqlite
 *.sqlite3
 *.db
-logs/
-*.log
 
-# Failure bundles produced by the self-healing recovery hook (may contain
-# screenshots / page HTML of logged-in sessions).
-recovery_bundles/
+# Media/screenshot files anywhere in the tree:
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PYTHON
@@ -54,16 +83,17 @@ dist/
 htmlcov/
 
 # ─────────────────────────────────────────────────────────────────────────────
-# PLAYWRIGHT / BROWSER AUTOMATION
+# PLAYWRIGHT / AUTOMATION ARTIFACTS (traces & reports can embed cookies/headers)
 # ─────────────────────────────────────────────────────────────────────────────
 .playwright/
 playwright-report/
-chrome-user-data/
-chrome-profile/
+test-results/
+trace*.zip
 
 # ─────────────────────────────────────────────────────────────────────────────
-# EDITORS / OS
+# EDITORS / OS / LOCAL TOOL STATE
 # ─────────────────────────────────────────────────────────────────────────────
+.claude/settings.local.json
 .idea/
 .vscode/
 *.swp

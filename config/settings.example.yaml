@@ -1,63 +1,25 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # settings.example.yaml — TEMPLATE. Copy to settings.yaml and fill in.
 #   PowerShell:  copy config\settings.example.yaml config\settings.yaml
-# settings.yaml is gitignored. NEVER commit real tokens/secrets — this repo is public.
+# settings.yaml is gitignored. This repo is PUBLIC — never commit tokens, cookies,
+# Chrome-profile contents, or screenshots of logged-in pages.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Local runtime paths. Relative paths are resolved from the project root.
-paths:
-  media_dir: media          # where your uploaded videos/images/thumbnails live
-  data_dir: data            # sqlite db + APScheduler jobstore + logs
-  credentials_dir: credentials
-
-# Scheduler / catch-up behavior.
-scheduler:
-  timezone: UTC             # store/compare schedule times in this tz (recommend UTC)
-  catchup_on_start: true    # publish posts whose time passed while the PC was off
-  misfire_grace_seconds: 0  # 0 = always run overdue jobs (catch-up); >0 = skip if too late
-  max_retries: 3
-  retry_backoff_seconds: 300
-
-# Per-platform posting. For each platform the app uses the API connector if its
-# credentials are present, otherwise it falls back to the logged-in-Chrome browser connector.
-platforms:
-  youtube:
-    enabled: true
-    method: auto            # auto | api | browser
-    api:
-      client_secret_file: credentials/youtube_client_secret.json   # gitignored
-      token_file: credentials/youtube_token.json                   # gitignored, auto-created
-      default_privacy: private          # private | unlisted | public
-      default_category_id: "22"         # 22 = People & Blogs
-  linkedin:
-    enabled: false
-    method: auto
-    api:
-      client_id: ""                     # from your LinkedIn developer app
-      client_secret: ""                 # KEEP EMPTY in the example; set only in settings.yaml
-      token_file: credentials/linkedin_token.json
-  instagram:
-    enabled: false
-    method: auto
-    api:
-      ig_user_id: ""                    # Instagram Business/Creator user id
-      access_token: ""                  # KEEP EMPTY in the example; set only in settings.yaml
-      token_file: credentials/instagram_token.json
-
-# Browser fallback — attach to your already-logged-in Chrome via DevTools protocol.
+# The agent drives your already-signed-in Chrome over the DevTools protocol.
 browser:
-  cdp_url: "http://localhost:9222"      # start Chrome with --remote-debugging-port=9222
-  headless: false                       # keep visible; these sites detect headless automation
-  user_data_dir: ""                     # optional dedicated Chrome profile dir
+  cdp_url: "http://localhost:9222"   # must match the port used by scripts/start_chrome.ps1
+  # Dedicated Chrome profile for the agent. Chrome 136+ refuses the debug port on your
+  # DEFAULT profile, so use a separate data dir and keep it OUTSIDE this repo,
+  # e.g.  C:\Users\<you>\AppData\Local\SocialSchedulerChrome
+  # Sign into YouTube / Facebook / Instagram / LinkedIn there once; sessions persist.
+  user_data_dir: ""
+  chrome_path: ""                    # blank = auto-detect the standard install locations
 
-# Self-healing hook — invoke an AI coding agent to repair a broken connector.
-# Default is SAFE: suggests a diff + notifies; does NOT auto-apply.
-recovery:
-  enabled: false                        # opt-in
-  mode: suggest                         # suggest | auto-apply
-  agent: claude                         # claude | codex  (CLI must be installed & on PATH)
-  bundle_dir: recovery_bundles          # gitignored; may contain screenshots of logged-in pages
+defaults:
+  timezone: Asia/Kolkata             # how your schedule times are interpreted
+  platforms: [youtube, facebook, instagram, linkedin]
 
-logging:
-  level: INFO                           # DEBUG | INFO | WARNING | ERROR
-  file: data/poster.log
+# Local paths (relative ones resolve from the project root). Both are gitignored.
+paths:
+  media_dir: media                   # your videos / thumbnails
+  data_dir: data                     # ledger.jsonl + run screenshots

@@ -1,8 +1,8 @@
 """Lightweight settings loader.
 
 Reads ``config/settings.yaml`` (a copy of ``settings.example.yaml``) layered over built-in
-defaults, and resolves runtime paths. Kept deliberately small; later tasks extend it as new
-sections are actually used. Relative paths in the file are resolved from the project root.
+defaults, and resolves runtime paths. Relative paths in the file are resolved from the project
+root.
 """
 
 from __future__ import annotations
@@ -13,18 +13,24 @@ from typing import Any
 
 import yaml
 
-# .../src/social_scheduler/core/config.py -> parents[3] == project root
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+# .../src/social_scheduler/config.py -> parents[2] == project root
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-DB_FILENAME = "poster.sqlite"
-JOBSTORE_FILENAME = "jobstore.sqlite"
+LEDGER_FILENAME = "ledger.jsonl"
 
-# Minimal defaults; mirrors the relevant slice of config/settings.example.yaml.
+# Minimal defaults; mirrors config/settings.example.yaml.
 _DEFAULTS: dict[str, Any] = {
+    "browser": {
+        "cdp_url": "http://localhost:9222",
+        "user_data_dir": "",  # dedicated Chrome profile dir — set in settings.yaml
+        "chrome_path": "",  # blank = auto-detect standard install locations
+    },
+    "defaults": {
+        "timezone": "Asia/Kolkata",
+    },
     "paths": {
         "media_dir": "media",
         "data_dir": "data",
-        "credentials_dir": "credentials",
     },
 }
 
@@ -57,16 +63,11 @@ def resolve_path(value: str | Path, *, root: Path = PROJECT_ROOT) -> Path:
 
 
 def get_data_dir(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path:
-    """Directory holding the SQLite db, jobstore, and logs."""
+    """Directory holding the ledger and run artifacts (screenshots); gitignored."""
     raw = settings.get("paths", {}).get("data_dir", "data")
     return resolve_path(raw, root=root)
 
 
-def get_db_path(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path:
-    """Absolute path to the post-queue SQLite database."""
-    return get_data_dir(settings, root=root) / DB_FILENAME
-
-
-def get_jobstore_path(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path:
-    """Absolute path to APScheduler's persistent SQLite jobstore (separate from the post queue)."""
-    return get_data_dir(settings, root=root) / JOBSTORE_FILENAME
+def get_ledger_path(settings: dict[str, Any], *, root: Path = PROJECT_ROOT) -> Path:
+    """Absolute path to the scheduled-posts ledger (JSON Lines)."""
+    return get_data_dir(settings, root=root) / LEDGER_FILENAME

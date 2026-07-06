@@ -1,9 +1,10 @@
 """SocialScheduler.
 
-Desktop app that auto-posts pre-made content (video/image + title + caption + thumbnail) to
-YouTube, Instagram, and LinkedIn on a schedule, with catch-up publishing when the machine boots.
+Agent-operated posting workflow: an AI agent uploads the user's pre-made content (video/image +
+title + caption) through the user's signed-in Chrome and schedules it natively on YouTube,
+Facebook/Instagram (Meta Business Suite), and LinkedIn. Nothing runs locally at publish time.
 
-This is deterministic automation, not generative AI. See CLAUDE.md and TASKS.md.
+The agent supplies no content of its own. See CLAUDE.md, TASKS.md, and docs/PLAYBOOK.md.
 """
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
